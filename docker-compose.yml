@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  emr-etl:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - EMR_DB_HOST=mysql
+      - EMR_DB_PORT=3306
+      - EMR_DB_NAME=openmrs
+      - EMR_DB_USER=openmrs
+      - EMR_DB_PASSWORD=openmrs
+      - DHIS2_URL=http://dhis2:8080
+      - DHIS2_USERNAME=admin
+      - DHIS2_PASSWORD=district
+      - FHIR_SERVER_URL=http://hapi-fhir:8080
+    depends_on:
+      - mysql
+      - dhis2
+      - hapi-fhir
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=openmrs
+      - MYSQL_USER=openmrs
+      - MYSQL_PASSWORD=openmrs
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  dhis2:
+    image: dhis2/core:2.40.0
+    ports:
+      - "8080:8080"
+    environment:
+      - DHIS2_DATABASE_HOST=postgres
+      - DHIS2_DATABASE_PORT=5432
+      - DHIS2_DATABASE_NAME=dhis2
+      - DHIS2_DATABASE_USERNAME=dhis2
+      - DHIS2_DATABASE_PASSWORD=dhis2
+    depends_on:
+      - postgres
+
+  postgres:
+    image: postgres:13
+    environment:
+      - POSTGRES_DB=dhis2
+      - POSTGRES_USER=dhis2
+      - POSTGRES_PASSWORD=dhis2
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  hapi-fhir:
+    image: hapiproject/hapi-fhir-jpaserver-starter:6.0.0
+    ports:
+      - "8081:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://hapi-postgres:5432/hapi
+      - SPRING_DATASOURCE_USERNAME=hapi
+      - SPRING_DATASOURCE_PASSWORD=hapi
+    depends_on:
+      - hapi-postgres
+
+  hapi-postgres:
+    image: postgres:13
+    environment:
+      - POSTGRES_DB=hapi
+      - POSTGRES_USER=hapi
+      - POSTGRES_PASSWORD=hapi
+    volumes:
+      - hapi_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  mysql_data:
+  postgres_data:
+  hapi_postgres_data:
